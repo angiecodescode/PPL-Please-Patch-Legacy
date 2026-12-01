@@ -180,13 +180,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const errorMessage = document.getElementById("error-message");
     const dismissErrorBtn = document.getElementById("dismiss-error-btn");
 
-    // Analytics & Charts
-    const statTotalRuns = document.getElementById("stat-total-runs");
-    const statAvgConf = document.getElementById("stat-avg-conf");
-    const statTotalMigrations = document.getElementById("stat-total-migrations");
-    const statDualRuns = document.getElementById("stat-dual-runs");
-    const chartLinesTrend = document.getElementById("chart-lines-trend");
-    const chartLanguages = document.getElementById("chart-languages");
+    // Analytics & Charts Elements
+    const chartElements = {
+        statTotalRuns: document.getElementById("stat-total-runs"),
+        statAvgConf: document.getElementById("stat-avg-conf"),
+        statTotalMigrations: document.getElementById("stat-total-migrations"),
+        statDualRuns: document.getElementById("stat-dual-runs"),
+        chartLinesTrend: document.getElementById("chart-lines-trend"),
+        chartLanguages: document.getElementById("chart-languages"),
+    };
 
     // Input Tabs & Panels
     const tabPaste = document.getElementById("tab-paste");
@@ -605,128 +607,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderLineNumberedCode(container, rawCode, lineCountEl) {
-        container.replaceChildren();
-        const normalized = (rawCode || "").replace(/\r\n/g, "\n");
-        const lines = normalized.split("\n");
-        lineCountEl.textContent = `${lines.length} ${lines.length === 1 ? "line" : "lines"}`;
-
-        const fragment = document.createDocumentFragment();
-        lines.forEach((lineText, idx) => {
-            const row = document.createElement("div");
-            row.className = "flex items-start rounded px-1 hover:bg-[#3a1623]/45";
-
-            const numSpan = document.createElement("span");
-            numSpan.className = "w-10 shrink-0 select-none pr-3 text-right text-[11px] text-[#b58994]/50";
-            numSpan.textContent = String(idx + 1);
-
-            const codeSpan = document.createElement("span");
-            codeSpan.className = "whitespace-pre text-[#faecef]";
-            codeSpan.textContent = lineText.length > 0 ? lineText : " ";
-
-            row.appendChild(numSpan);
-            row.appendChild(codeSpan);
-            fragment.appendChild(row);
-        });
-
-        container.appendChild(fragment);
-    }
-
-    function computeLineDiff(beforeText, afterText) {
-        const a = (beforeText || "").replace(/\r\n/g, "\n").split("\n");
-        const b = (afterText || "").replace(/\r\n/g, "\n").split("\n");
-        if (a.length * b.length > 400_000) return null;
-
-        const m = a.length;
-        const n = b.length;
-        const dp = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
-
-        for (let i = m - 1; i >= 0; i--) {
-            for (let j = n - 1; j >= 0; j--) {
-                if (a[i] === b[j]) {
-                    dp[i][j] = dp[i + 1][j + 1] + 1;
-                } else {
-                    dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
-                }
-            }
-        }
-
-        const ops = [];
-        let i = 0;
-        let j = 0;
-        while (i < m && j < n) {
-            if (a[i] === b[j]) {
-                ops.push({ type: "same", text: a[i], oldLine: i + 1, newLine: j + 1 });
-                i++;
-                j++;
-            } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-                ops.push({ type: "del", text: a[i], oldLine: i + 1, newLine: null });
-                i++;
-            } else {
-                ops.push({ type: "add", text: b[j], oldLine: null, newLine: j + 1 });
-                j++;
-            }
-        }
-        while (i < m) ops.push({ type: "del", text: a[i], oldLine: ++i, newLine: null });
-        while (j < n) ops.push({ type: "add", text: b[j], oldLine: null, newLine: ++j });
-        return ops;
-    }
-
-    function renderDiffView(beforeText, afterText) {
-        diffContent.replaceChildren();
-        const ops = computeLineDiff(beforeText, afterText);
-        if (ops === null) {
-            const p = document.createElement("p");
-            p.className = "p-4 text-xs text-[#cc959f]";
-            p.textContent = "File too large for inline LCS diffing—use the Side-by-Side view.";
-            diffContent.appendChild(p);
-            return;
-        }
-
-        const fragment = document.createDocumentFragment();
-        ops.forEach((op) => {
-            const row = document.createElement("div");
-            let rowBg = "";
-            let prefix = " ";
-            let textColor = "text-[#f2dde0]/85";
-
-            if (op.type === "del") {
-                rowBg = "bg-rose-500/15";
-                prefix = "-";
-                textColor = "text-rose-200";
-            } else if (op.type === "add") {
-                rowBg = "bg-emerald-500/15";
-                prefix = "+";
-                textColor = "text-emerald-200";
-            }
-
-            row.className = `flex items-start px-2 ${rowBg}`;
-
-            const oldNum = document.createElement("span");
-            oldNum.className = "w-9 shrink-0 select-none pr-2 text-right text-[11px] text-[#b58994]/40";
-            oldNum.textContent = op.oldLine !== null ? String(op.oldLine) : "";
-
-            const newNum = document.createElement("span");
-            newNum.className = "w-9 shrink-0 select-none pr-2 text-right text-[11px] text-[#b58994]/40";
-            newNum.textContent = op.newLine !== null ? String(op.newLine) : "";
-
-            const sign = document.createElement("span");
-            sign.className = `w-5 shrink-0 select-none font-bold ${textColor}`;
-            sign.textContent = prefix;
-
-            const codeSpan = document.createElement("span");
-            codeSpan.className = `whitespace-pre ${textColor}`;
-            codeSpan.textContent = op.text.length > 0 ? op.text : " ";
-
-            row.appendChild(oldNum);
-            row.appendChild(newNum);
-            row.appendChild(sign);
-            row.appendChild(codeSpan);
-            fragment.appendChild(row);
-        });
-        diffContent.appendChild(fragment);
-    }
-
     function setComparisonViewMode(viewMode) {
         state.viewMode = viewMode;
         const activeCls = "rounded-lg bg-gradient-to-r from-[#7c3749] to-[#ad556c] px-3 py-1.5 text-xs font-semibold text-white";
@@ -788,22 +668,15 @@ document.addEventListener("DOMContentLoaded", () => {
         resLinesDelta.textContent = `${beforeLines}L → ${afterLines}L`;
         resTargetStack.textContent = `Target Stack: ${record.target_stack}`;
 
-        const score = Math.max(0, Math.min(100, Number(record.confidence_score || 0)));
-        const circumference = 113.1;
-        resConfidenceRing.style.strokeDashoffset = String(circumference - (score / 100) * circumference);
-        resConfidenceText.textContent = `${score}%`;
+        window.PPLCharts.renderConfidenceRing(
+            resConfidenceRing,
+            resConfidenceText,
+            record.confidence_score
+        );
 
-        if (score >= 80) {
-            resConfidenceRing.setAttribute("stroke", "#d5a3aa");
-        } else if (score >= 50) {
-            resConfidenceRing.setAttribute("stroke", "#fbbf24");
-        } else {
-            resConfidenceRing.setAttribute("stroke", "#fb7185");
-        }
-
-        renderLineNumberedCode(beforeScroll, record.original_code, beforeLineCount);
-        renderLineNumberedCode(afterScroll, record.refactored_code, afterLineCount);
-        renderDiffView(record.original_code, record.refactored_code);
+        window.PPLDiff.renderLineNumberedCode(beforeScroll, record.original_code, beforeLineCount);
+        window.PPLDiff.renderLineNumberedCode(afterScroll, record.refactored_code, afterLineCount);
+        window.PPLDiff.renderDiffView(diffContent, record.original_code, record.refactored_code);
         beforeScroll.scrollTop = 0;
         afterScroll.scrollTop = 0;
 
@@ -832,106 +705,14 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderAnalyticsCharts(analytics) {
-        statTotalRuns.textContent = String(analytics.total_runs || 0);
-        statAvgConf.textContent = `${analytics.average_confidence || 0}%`;
-        statTotalMigrations.textContent = String(analytics.total_migrations || 0);
-        statDualRuns.textContent = String(analytics.dual_agent_runs || 0);
-
-        chartLinesTrend.replaceChildren();
-        const trend = analytics.recent_trend || [];
-        if (trend.length === 0) {
-            const p = document.createElement("p");
-            p.className = "w-full py-6 text-center text-xs opacity-60";
-            p.textContent = "Run your first patch to populate line-count charts.";
-            chartLinesTrend.appendChild(p);
-        } else {
-            const maxLines = Math.max(
-                10,
-                ...trend.flatMap((t) => [Number(t.lines_before || 0), Number(t.lines_after || 0)])
-            );
-            trend.forEach((t) => {
-                const col = document.createElement("div");
-                col.className = "flex min-w-[30px] flex-1 flex-col items-center gap-1";
-
-                const barsWrap = document.createElement("div");
-                barsWrap.className = "flex h-24 w-full items-end justify-center gap-1";
-
-                const bHeight = Math.max(6, Math.round((t.lines_before / maxLines) * 90));
-                const aHeight = Math.max(6, Math.round((t.lines_after / maxLines) * 90));
-
-                const bBar = document.createElement("div");
-                bBar.className = "w-2.5 rounded-t bg-[#7c3749] transition-all";
-                bBar.style.height = `${bHeight}px`;
-                bBar.title = `${t.filename} Before: ${t.lines_before} lines`;
-
-                const aBar = document.createElement("div");
-                aBar.className = "w-2.5 rounded-t bg-[#d5a3aa] transition-all";
-                aBar.style.height = `${aHeight}px`;
-                aBar.title = `${t.filename} After: ${t.lines_after} lines`;
-
-                barsWrap.appendChild(bBar);
-                barsWrap.appendChild(aBar);
-
-                const label = document.createElement("span");
-                label.className = "max-w-[54px] truncate font-mono text-[9px]";
-                label.style.color = "var(--text-muted)";
-                label.textContent = `#${t.id}`;
-
-                col.appendChild(barsWrap);
-                col.appendChild(label);
-                chartLinesTrend.appendChild(col);
-            });
-        }
-
-        chartLanguages.replaceChildren();
-        const langs = analytics.languages || [];
-        if (langs.length === 0) {
-            const p = document.createElement("p");
-            p.className = "py-6 text-center text-xs opacity-60";
-            p.textContent = "Detected languages and manifest types appear here.";
-            chartLanguages.appendChild(p);
-        } else {
-            const maxCount = Math.max(1, ...langs.map((l) => l.count));
-            langs.forEach((lang) => {
-                const row = document.createElement("div");
-                row.className = "space-y-1";
-
-                const header = document.createElement("div");
-                header.className = "flex justify-between text-[11px]";
-
-                const nameSpan = document.createElement("span");
-                nameSpan.className = "font-semibold";
-                nameSpan.textContent = lang.name;
-
-                const countSpan = document.createElement("span");
-                countSpan.className = "font-mono text-[#d5a3aa]";
-                countSpan.textContent = `${lang.count}`;
-
-                header.appendChild(nameSpan);
-                header.appendChild(countSpan);
-
-                const track = document.createElement("div");
-                track.className = "h-2 w-full overflow-hidden rounded-full bg-[#3a1623]/70";
-
-                const fill = document.createElement("div");
-                fill.className = "h-full rounded-full bg-gradient-to-r from-[#7c3749] to-[#d5a3aa]";
-                fill.style.width = `${Math.round((lang.count / maxCount) * 100)}%`;
-
-                track.appendChild(fill);
-                row.appendChild(header);
-                row.appendChild(track);
-                chartLanguages.appendChild(row);
-            });
-        }
-    }
-
     async function loadAnalytics() {
         try {
             const res = await fetch("/api/analytics");
             if (!res.ok) return;
             const data = await res.json();
-            if (data.analytics) renderAnalyticsCharts(data.analytics);
+            if (data.analytics) {
+                window.PPLCharts.renderAnalyticsCharts(data.analytics, chartElements);
+            }
         } catch (_) {
             // Silent fallback if backend offline
         }
@@ -1135,22 +916,6 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function setupSyncScroll(sourceEl, targetEl) {
-        sourceEl.addEventListener("scroll", () => {
-            if (!syncScrollCheckbox.checked || state.isSyncingScroll) return;
-            state.isSyncingScroll = true;
-            const sourceMaxY = sourceEl.scrollHeight - sourceEl.clientHeight;
-            const targetMaxY = targetEl.scrollHeight - targetEl.clientHeight;
-            if (sourceMaxY > 0 && targetMaxY > 0) {
-                targetEl.scrollTop = (sourceEl.scrollTop / sourceMaxY) * targetMaxY;
-            }
-            targetEl.scrollLeft = sourceEl.scrollLeft;
-            window.requestAnimationFrame(() => {
-                state.isSyncingScroll = false;
-            });
-        });
-    }
-
     // Event bindings
     themeSelect.addEventListener("change", (e) => applyTheme(e.target.value));
     dismissErrorBtn.addEventListener("click", hideError);
@@ -1262,8 +1027,8 @@ document.addEventListener("DOMContentLoaded", () => {
         aboutDisplay.classList.remove("hidden");
     });
 
-    setupSyncScroll(beforeScroll, afterScroll);
-    setupSyncScroll(afterScroll, beforeScroll);
+    window.PPLDiff.setupSyncScroll(beforeScroll, afterScroll, syncScrollCheckbox, state);
+    window.PPLDiff.setupSyncScroll(afterScroll, beforeScroll, syncScrollCheckbox, state);
 
     // Boot
     applyTheme(localStorage.getItem("ppl_theme") || "rosaria");
