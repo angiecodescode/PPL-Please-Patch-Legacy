@@ -268,6 +268,40 @@ def _is_transient_gemini_error(exc: Exception) -> bool:
     return any(sig in msg for sig in transient_signals)
 
 
+def _is_location_restricted_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return "user location is not supported" in msg or "failed_precondition" in msg
+
+
+def _try_nvidia_fallback(
+    *,
+    nvidia_api_key: str,
+    nvidia_model: str,
+    code: str,
+    filename: str,
+    mode: str,
+    target_stack: str,
+    custom_instructions: str,
+) -> Optional[tuple[dict[str, Any], str]]:
+    resolved_nv_key = resolve_nvidia_api_key(nvidia_api_key)
+    if not resolved_nv_key:
+        return None
+    fallback_nv_model = (nvidia_model or "").strip() or NVIDIA_FALLBACK_MODEL
+    try:
+        nv_result = _call_nvidia_primary_fallback_sync(
+            nvidia_api_key=resolved_nv_key,
+            nvidia_model=fallback_nv_model,
+            code=code,
+            filename=filename,
+            mode=mode,
+            target_stack=target_stack,
+            custom_instructions=custom_instructions,
+        )
+        return nv_result, f"nvidia:{fallback_nv_model}"
+    except Exception:
+        return None
+
+
 def _run_primary_agent_with_resilience(
     *,
     code: str,
@@ -301,6 +335,24 @@ def _run_primary_agent_with_resilience(
                     return result, model_name
                 except Exception as exc:
                     last_error = exc
+                    if _is_location_restricted_error(exc):
+                        # Region blocks apply to all Gemini models from this server IP; jump straight to NVIDIA fallback
+                        nv_fallback = _try_nvidia_fallback(
+                            nvidia_api_key=nvidia_api_key,
+                            nvidia_model=nvidia_model,
+                            code=code,
+                            filename=filename,
+                            mode=mode,
+                            target_stack=target_stack,
+                            custom_instructions=custom_instructions,
+                        )
+                        if nv_fallback is not None:
+                            return nv_fallback
+                        raise UpstreamServiceError(
+                            "Google Gemini does not support this server's hosting region yet. "
+                            "Redeploy on Render in Oregon (US West), or add a free NVIDIA_API_KEY in Environment Variables for automatic fallback."
+                        ) from exc
+
                     if not _is_transient_gemini_error(exc):
                         if key_idx < len(keys) - 1:
                             continue
@@ -313,24 +365,18 @@ def _run_primary_agent_with_resilience(
                 delay = (1.2 * (2 ** attempt)) + random.uniform(0.1, 0.5)
                 time.sleep(delay)
 
-    resolved_nv_key = resolve_nvidia_api_key(nvidia_api_key)
-    if resolved_nv_key and last_error is not None and _is_transient_gemini_error(last_error):
-        fallback_nv_model = (nvidia_model or "").strip() or NVIDIA_FALLBACK_MODEL
-        try:
-            nv_result = _call_nvidia_primary_fallback_sync(
-                nvidia_api_key=resolved_nv_key,
-                nvidia_model=fallback_nv_model,
-                code=code,
-                filename=filename,
-                mode=mode,
-                target_stack=target_stack,
-                custom_instructions=custom_instructions,
-            )
-            return nv_result, f"nvidia:{fallback_nv_model}"
-        except Exception:
-            pass
-
     if last_error is not None and _is_transient_gemini_error(last_error):
+        nv_fallback = _try_nvidia_fallback(
+            nvidia_api_key=nvidia_api_key,
+            nvidia_model=nvidia_model,
+            code=code,
+            filename=filename,
+            mode=mode,
+            target_stack=target_stack,
+            custom_instructions=custom_instructions,
+        )
+        if nv_fallback is not None:
+            return nv_fallback
         raise UpstreamBusyError(
             "Google Gemini is temporarily busy due to high traffic, even after automatic retries. "
             "Please wait 15–30 seconds and click Patch Legacy Now again (or turn on Dual-Agent Audit with a free NVIDIA key)."
@@ -454,7 +500,7 @@ async def run_autonomous_refactoring(
     if second_model and actual_model_used == f"nvidia:{second_model}":
         second_verdict = "Primary Fallback Used"
         second_notes = [
-            f"Google Gemini was temporarily busy (503), so {second_model} generated this refactor directly."
+            f"Google Gemini was unavailable or region-restricted on this host, so {second_model} generated this refactor directly."
         ]
         second_score = ai_result["confidence_score"]
     elif second_model:
