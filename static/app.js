@@ -1,176 +1,15 @@
 document.addEventListener("DOMContentLoaded", () => {
-    const DEFAULT_ABOUT_TEXT =
-        "PPL: Please Patch Legacy was built to rescue developers from unc-ish (brittle) legacy codebases and outdated dependencies. " +
-        "Paste legacy snippets, upload manifests like requirements.txt or package.json, or import straight from a public GitHub repository, " +
-        "then inspect a side-by-side Before vs. After breakdown with optional Second-Agent security auditing. " +
-        "TBH this was made to rescue myself from the pain of manually researching topics and cleaning messy datasets—this took me idk how many days and constant questioning of my life choices. " +
-        "I originally had to use one AI model that is free CUZ NONE IS FREE THESE DAYS, but after larping a few days on Insta I found out the AI chip company had free AI models too, so like a hungry dawg I lunged on that and hooked it in here. " +
-        "The theme was inspired by Rosaria—specifically her Indenture namecard (from Genshin Impact)—and the name PPL was inspired by my tears and backpain.";
-
-    const GOAL_PRESETS = {
-        full_autonomous: {
-            mode: "full_autonomous",
-            targetStack: "Latest stable LTS & modern best practices",
-        },
-        py2to3: {
-            mode: "full_autonomous",
-            targetStack: "Python 3.12+ (f-strings, pathlib, typing, modern standard library)",
-        },
-        flask_to_fastapi: {
-            mode: "full_autonomous",
-            targetStack: "FastAPI + Pydantic v2 + Async endpoints + type annotations",
-        },
-        django_modern: {
-            mode: "full_autonomous",
-            targetStack: "Modern Django 5.x with async views, path() routing, and clean ORM queries",
-        },
-        requests_to_httpx: {
-            mode: "full_autonomous",
-            targetStack: "Async httpx.AsyncClient with timeouts, retries, and structured error handling",
-        },
-        pydantic_v1_to_v2: {
-            mode: "migrate_dependencies",
-            targetStack: "Pydantic v2 (model_validate, model_dump, ConfigDict, field_validator)",
-        },
-        sqlalchemy_1_to_2: {
-            mode: "full_autonomous",
-            targetStack: "SQLAlchemy 2.0 (Mapped, mapped_column, select() statements, async-ready)",
-        },
-        clean_code: {
-            mode: "refactor",
-            targetStack: "Clean Code, SOLID architecture, strict typing, and defensive error handling",
-        },
-        security_hardening: {
-            mode: "refactor",
-            targetStack: "OWASP-hardened code (parameterized SQL, no hardcoded secrets, safe input validation)",
-        },
-        perf_async: {
-            mode: "refactor",
-            targetStack: "High-performance async concurrency, O(n) algorithms, and minimal allocations",
-        },
-        upgrade_deps: {
-            mode: "migrate_dependencies",
-            targetStack: "Latest stable LTS packages and modern non-deprecated library equivalents",
-        },
-        js_to_ts: {
-            mode: "full_autonomous",
-            targetStack: "Modern ES2024+ / TypeScript with async-await and strict interfaces",
-        },
-        react_class_to_hooks: {
-            mode: "full_autonomous",
-            targetStack: "Modern React Functional Components with Hooks (useState, useEffect, useCallback)",
-        },
-        cjs_to_esm: {
-            mode: "migrate_dependencies",
-            targetStack: "Modern ES Modules (import/export) replacing CommonJS require/module.exports",
-        },
-        unit_tests: {
-            mode: "refactor",
-            targetStack: "Comprehensive unit test suite (Pytest / Vitest) covering edge cases and mocks",
-        },
-    };
-
-    const SAMPLE_SNIPPETS = {
-        py2: {
-            filename: "legacy_fetcher.py",
-            goal: "py2to3",
-            code: [
-                "import urllib2",
-                "import ConfigParser",
-                "",
-                "def fetch_users(urls, headers):",
-                "    results = {}",
-                "    for i in xrange(len(urls)):",
-                "        url = urls[i]",
-                "        try:",
-                "            req = urllib2.Request(url, headers=headers)",
-                "            resp = urllib2.urlopen(req)",
-                "            results[url] = resp.read()",
-                "        except urllib2.URLError, e:",
-                "            print 'Failed to fetch %s: %s' % (url, e)",
-                "    for k, v in results.iteritems():",
-                "        print k, len(v)",
-                "    return results",
-            ].join("\n"),
-        },
-        flask: {
-            filename: "flask_users_api.py",
-            goal: "flask_to_fastapi",
-            code: [
-                "from flask import Flask, request, jsonify",
-                "import sqlite3",
-                "",
-                "app = Flask(__name__)",
-                "",
-                "@app.route('/users/<int:user_id>', methods=['GET'])",
-                "def get_user(user_id):",
-                "    conn = sqlite3.connect('users.db')",
-                "    cur = conn.cursor()",
-                "    cur.execute('SELECT id, name, email FROM users WHERE id = %s' % user_id)",
-                "    row = cur.fetchone()",
-                "    conn.close()",
-                "    if not row:",
-                "        return jsonify({'error': 'Not found'}), 404",
-                "    return jsonify({'id': row[0], 'name': row[1], 'email': row[2]}), 200",
-                "",
-                "@app.route('/users', methods=['POST'])",
-                "def create_user():",
-                "    data = request.get_json()",
-                "    if not data or 'name' not in data or 'email' not in data:",
-                "        return jsonify({'error': 'Missing fields'}), 400",
-                "    return jsonify({'status': 'created', 'user': data}), 201",
-                "",
-                "if __name__ == '__main__':",
-                "    app.run(debug=True, port=5000)",
-            ].join("\n"),
-        },
-        deps: {
-            filename: "requirements.txt",
-            goal: "upgrade_deps",
-            code: [
-                "Flask==0.12.2",
-                "Werkzeug==0.14.1",
-                "requests==2.18.4",
-                "pycrypto==2.6.1",
-                "pydantic==1.10.2",
-                "nose==1.3.7",
-                "python-jose==3.1.0",
-                "SQLAlchemy==1.3.24",
-            ].join("\n"),
-        },
-        js: {
-            filename: "legacy_orders.js",
-            goal: "js_to_ts",
-            code: [
-                "var request = require('request');",
-                "",
-                "function getOrderDetails(orderId, callback) {",
-                "    var url = 'https://api.example.com/orders/' + orderId;",
-                "    request(url, function (err, response, body) {",
-                "        if (err) {",
-                "            return callback(err, null);",
-                "        }",
-                "        var parsed = JSON.parse(body);",
-                "        callback(null, parsed);",
-                "    });",
-                "}",
-                "",
-                "module.exports = { getOrderDetails: getOrderDetails };",
-            ].join("\n"),
-        },
-    };
+    const { DEFAULT_ABOUT_TEXT, GOAL_PRESETS, SAMPLE_SNIPPETS } = window.PPLPresets;
 
     const state = {
         inputSource: "paste",
         selectedFile: null,
         currentRecord: null,
-        viewMode: "side-by-side",
         isSyncingScroll: false,
         nvidiaModels: [],
         githubRepo: null,
     };
 
-    // Header, Theme & Status
     const themeSelect = document.getElementById("theme-select");
     const healthDot = document.getElementById("health-dot");
     const healthText = document.getElementById("health-text");
@@ -180,7 +19,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const errorMessage = document.getElementById("error-message");
     const dismissErrorBtn = document.getElementById("dismiss-error-btn");
 
-    // Analytics & Charts Elements
     const chartElements = {
         statTotalRuns: document.getElementById("stat-total-runs"),
         statAvgConf: document.getElementById("stat-avg-conf"),
@@ -190,7 +28,6 @@ document.addEventListener("DOMContentLoaded", () => {
         chartLanguages: document.getElementById("chart-languages"),
     };
 
-    // Input Tabs & Panels
     const tabPaste = document.getElementById("tab-paste");
     const tabUpload = document.getElementById("tab-upload");
     const tabGithub = document.getElementById("tab-github");
@@ -223,7 +60,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const githubFileSearch = document.getElementById("github-file-search");
     const githubFileList = document.getElementById("github-file-list");
 
-    // Goal & Dual Agents
     const goalSelect = document.getElementById("goal-select");
     const modeSelect = document.getElementById("mode-select");
     const targetStackInput = document.getElementById("target-stack-input");
@@ -243,7 +79,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const runBtnText = document.getElementById("run-btn-text");
     const loadingStatus = document.getElementById("loading-status");
 
-    // Results Workbench
     const emptyWorkbench = document.getElementById("empty-workbench");
     const resultsSection = document.getElementById("results-section");
     const resFilename = document.getElementById("res-filename");
@@ -282,7 +117,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const resRisksList = document.getElementById("res-risks-list");
     const resVerificationList = document.getElementById("res-verification-list");
 
-    // History & About
     const historyList = document.getElementById("history-list");
     const refreshHistoryBtn = document.getElementById("refresh-history-btn");
     const clearHistoryBtn = document.getElementById("clear-history-btn");
@@ -316,6 +150,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function showError(message) {
         errorMessage.textContent = message;
         errorBanner.classList.remove("hidden");
+        errorBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function hideError() {
@@ -366,7 +201,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function handleSelectedFile(file) {
         if (!file) return;
         if (file.size > 1_000_000) {
-            showError("Selected file exceeds the 1 MB maximum size for text source files.");
+            showError("That file is over the 1 MB limit for text source files.");
             return;
         }
         hideError();
@@ -416,7 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     : JSON.stringify(payload.detail);
             }
         } catch (_) {
-            // Fall back to HTTP status text
+            // Non-JSON responses fall back to HTTP status text below
         }
         return `Server returned HTTP ${response.status} ${response.statusText}`;
     }
@@ -424,7 +259,7 @@ document.addEventListener("DOMContentLoaded", () => {
     async function checkHealth() {
         try {
             const res = await fetch("/api/health");
-            if (!res.ok) throw new Error("Offline");
+            if (!res.ok) throw new Error("Backend did not respond cleanly");
             const data = await res.json();
 
             if (data.api_key_configured) {
@@ -444,171 +279,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    function renderNvidiaModelOptions(filterText = "") {
-        const previousVal = nvidiaModelSelect.value;
-        const term = filterText.trim().toLowerCase();
-        const filtered = state.nvidiaModels.filter((m) => m.id.toLowerCase().includes(term));
-
-        nvidiaModelSelect.replaceChildren();
-        if (filtered.length === 0) {
-            const opt = document.createElement("option");
-            opt.value = "";
-            opt.textContent = "No matching models found";
-            nvidiaModelSelect.appendChild(opt);
-            return;
-        }
-
-        filtered.forEach((m) => {
-            const opt = document.createElement("option");
-            opt.value = m.id;
-            opt.textContent = `${m.id} (${m.tier})`;
-            nvidiaModelSelect.appendChild(opt);
-        });
-
-        if (previousVal && filtered.some((m) => m.id === previousVal)) {
-            nvidiaModelSelect.value = previousVal;
-        }
-    }
-
-    async function loadNvidiaModels() {
-        nvidiaModelsStatus.textContent = "Loading free Agent 2 models catalog...";
-        try {
-            const headers = {};
-            const customKey = nvidiaCustomKeyInput.value.trim();
-            if (customKey) {
-                headers["x-nvidia-api-key"] = customKey;
-            }
-            const res = await fetch("/api/nvidia/models", { headers });
-            if (!res.ok) throw new Error("Could not fetch catalog models");
-            const data = await res.json();
-            state.nvidiaModels = data.models || [];
-            renderNvidiaModelOptions(nvidiaModelSearch.value);
-            nvidiaModelsStatus.textContent = `${state.nvidiaModels.length} free models loaded for Agent 2.`;
-        } catch (err) {
-            nvidiaModelsStatus.textContent = err.message || "Could not load catalog.";
-        }
-    }
-
-    function renderGithubRepoFiles(filterText = "") {
-        githubFileList.replaceChildren();
-        if (!state.githubRepo) return;
-
-        const term = filterText.trim().toLowerCase();
-        const matching = state.githubRepo.files.filter((f) => f.path.toLowerCase().includes(term));
-
-        if (matching.length === 0) {
-            const p = document.createElement("p");
-            p.className = "py-3 text-center text-xs text-[#b58994]";
-            p.textContent = "No matching source files found.";
-            githubFileList.appendChild(p);
-            return;
-        }
-
-        const fragment = document.createDocumentFragment();
-        matching.forEach((fileObj) => {
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className =
-                "flex w-full items-center justify-between rounded-lg border border-[#cc959f]/25 bg-[#12070c] px-3 py-1.5 text-left font-mono text-[11px] text-[#faecef] transition hover:border-[#d5a3aa] hover:bg-[#3a1623]";
-
-            const pathSpan = document.createElement("span");
-            pathSpan.className = "truncate pr-3";
-            pathSpan.textContent = fileObj.path;
-
-            const sizeSpan = document.createElement("span");
-            sizeSpan.className = "shrink-0 text-[10px] text-[#b58994]";
-            sizeSpan.textContent = `${(fileObj.size / 1024).toFixed(1)} KB`;
-
-            btn.appendChild(pathSpan);
-            btn.appendChild(sizeSpan);
-
-            btn.addEventListener("click", () => fetchSpecificGithubFile(fileObj.path));
-            fragment.appendChild(btn);
-        });
-        githubFileList.appendChild(fragment);
-    }
-
-    async function inspectGithubUrl() {
-        hideError();
-        const rawUrl = githubUrlInput.value.trim();
-        if (!rawUrl) {
-            showError("Please paste a public GitHub file or repository URL first.");
-            return;
-        }
-
-        githubInspectBtn.disabled = true;
-        githubInspectBtn.textContent = "Fetching...";
-        githubStatus.classList.remove("hidden");
-        githubStatus.textContent = "Connecting to GitHub...";
-
-        try {
-            const res = await fetch("/api/github/inspect", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ url: rawUrl }),
-            });
-            if (!res.ok) {
-                throw new Error(await extractErrorMessage(res));
-            }
-            const data = await res.json();
-
-            if (data.kind === "file") {
-                githubRepoBrowser.classList.add("hidden");
-                switchInputTab("paste");
-                filenameInput.value = data.filename || "github_file.py";
-                codeInput.value = data.code || "";
-                updateInputStats();
-                githubStatus.textContent = `Loaded ${data.filename} from GitHub.`;
-            } else if (data.kind === "repo") {
-                state.githubRepo = data;
-                githubRepoMeta.textContent = `${data.owner}/${data.repo} (${data.branch}) — ${data.files.length} files`;
-                githubFileSearch.value = "";
-                renderGithubRepoFiles("");
-                githubRepoBrowser.classList.remove("hidden");
-                githubStatus.textContent = "Select any file below to load it into the editor.";
-            }
-        } catch (err) {
-            githubStatus.classList.add("hidden");
-            showError(err.message || "Failed to fetch from GitHub.");
-        } finally {
-            githubInspectBtn.disabled = false;
-            githubInspectBtn.textContent = "Fetch from GitHub";
-        }
-    }
-
-    async function fetchSpecificGithubFile(filePath) {
-        if (!state.githubRepo) return;
-        hideError();
-        githubStatus.classList.remove("hidden");
-        githubStatus.textContent = `Downloading ${filePath}...`;
-
-        try {
-            const res = await fetch("/api/github/fetch-file", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    owner: state.githubRepo.owner,
-                    repo: state.githubRepo.repo,
-                    branch: state.githubRepo.branch,
-                    path: filePath,
-                }),
-            });
-            if (!res.ok) {
-                throw new Error(await extractErrorMessage(res));
-            }
-            const data = await res.json();
-            switchInputTab("paste");
-            filenameInput.value = data.filename || filePath;
-            codeInput.value = data.code || "";
-            updateInputStats();
-            githubStatus.textContent = `Loaded ${data.path} into editor.`;
-        } catch (err) {
-            showError(err.message || "Failed to download file from GitHub.");
-        }
-    }
-
     function setComparisonViewMode(viewMode) {
-        state.viewMode = viewMode;
         const activeCls = "rounded-lg bg-gradient-to-r from-[#7c3749] to-[#ad556c] px-3 py-1.5 text-xs font-semibold text-white";
         const idleCls = "rounded-lg px-3 py-1.5 text-xs font-semibold text-[#cc959f] hover:text-white";
 
@@ -714,9 +385,53 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.PPLCharts.renderAnalyticsCharts(data.analytics, chartElements);
             }
         } catch (_) {
-            // Silent fallback if backend offline
+            // Skip chart updates quietly if the local server isn't reachable yet
         }
     }
+
+    const integrations = window.PPLIntegrations.create({
+        state,
+        elements: {
+            nvidiaModelSearch,
+            nvidiaModelSelect,
+            nvidiaModelsStatus,
+            nvidiaCustomKeyInput,
+            githubUrlInput,
+            githubInspectBtn,
+            githubStatus,
+            githubRepoBrowser,
+            githubRepoMeta,
+            githubFileSearch,
+            githubFileList,
+        },
+        callbacks: {
+            showError,
+            hideError,
+            extractErrorMessage,
+            onCodeLoaded(filename, code) {
+                switchInputTab("paste");
+                filenameInput.value = filename;
+                codeInput.value = code;
+                updateInputStats();
+            },
+        },
+    });
+
+    const history = window.PPLHistory.create({
+        state,
+        elements: {
+            historyList,
+            historyCountPill,
+            resultsSection,
+            emptyWorkbench,
+        },
+        callbacks: {
+            renderRecord,
+            loadAnalytics,
+            showError,
+            extractErrorMessage,
+        },
+    });
 
     async function runRefactoring() {
         hideError();
@@ -775,148 +490,18 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const data = await response.json();
             if (!data.record) {
-                throw new Error("Unexpected response from backend.");
+                throw new Error("The server returned an incomplete response—please try patching again.");
             }
 
             renderRecord(data.record, true);
-            await Promise.all([loadHistory(), loadAnalytics()]);
+            await Promise.all([history.loadHistory(), loadAnalytics()]);
         } catch (err) {
-            showError(err.message || "Unexpected error while patching code.");
+            showError(err.message || "Patching hit an unexpected snag—check your connection and try again.");
         } finally {
             setLoading(false);
         }
     }
 
-    function renderHistoryItems(items) {
-        historyList.replaceChildren();
-        historyCountPill.textContent = String(items.length);
-
-        if (items.length === 0) {
-            const emptyCard = document.createElement("div");
-            emptyCard.className = "gothic-inset col-span-full rounded-xl p-6 text-center text-xs opacity-65";
-            emptyCard.textContent = "No patches saved in SQLite yet. Run your first legacy rescue above!";
-            historyList.appendChild(emptyCard);
-            return;
-        }
-
-        const fragment = document.createDocumentFragment();
-        items.forEach((item) => {
-            const isActive = state.currentRecord && state.currentRecord.id === item.id;
-            const card = document.createElement("div");
-            card.className = `gothic-inset cursor-pointer rounded-xl p-4 transition hover:border-[#d5a3aa]/70 ${
-                isActive ? "ring-2 ring-[#d5a3aa]/70" : ""
-            }`;
-
-            const topRow = document.createElement("div");
-            topRow.className = "flex items-start justify-between gap-2";
-
-            const titleWrap = document.createElement("div");
-            titleWrap.className = "min-w-0";
-
-            const nameEl = document.createElement("p");
-            nameEl.className = "truncate font-mono text-xs font-bold";
-            nameEl.textContent = item.filename;
-
-            const stackEl = document.createElement("p");
-            stackEl.className = "mt-0.5 truncate text-[11px] opacity-70";
-            stackEl.textContent = item.target_stack;
-
-            titleWrap.appendChild(nameEl);
-            titleWrap.appendChild(stackEl);
-
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.title = "Delete record";
-            delBtn.className = "rounded px-1.5 py-0.5 text-xs text-[#cc959f]/70 hover:bg-rose-500/20 hover:text-rose-300";
-            delBtn.textContent = "×";
-            delBtn.addEventListener("click", async (event) => {
-                event.stopPropagation();
-                await deleteHistoryItem(item.id);
-            });
-
-            topRow.appendChild(titleWrap);
-            topRow.appendChild(delBtn);
-
-            const badgesRow = document.createElement("div");
-            badgesRow.className = "mt-3 flex flex-wrap items-center gap-1.5";
-
-            const langBadge = document.createElement("span");
-            langBadge.className = "rounded bg-[#9c4e60]/30 px-2 py-0.5 text-[10px] font-semibold text-[#f2dde0]";
-            langBadge.textContent = item.detected_language;
-
-            badgesRow.appendChild(langBadge);
-
-            if (item.second_agent_model) {
-                const dualBadge = document.createElement("span");
-                dualBadge.className = "rounded bg-[#7c3749]/45 px-2 py-0.5 text-[10px] font-semibold text-[#e8c4c9]";
-                dualBadge.textContent = "2x AI";
-                badgesRow.appendChild(dualBadge);
-            }
-
-            const confBadge = document.createElement("span");
-            confBadge.className = "ml-auto rounded bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold text-emerald-300";
-            confBadge.textContent = `${item.confidence_score}%`;
-            badgesRow.appendChild(confBadge);
-
-            const timeEl = document.createElement("p");
-            timeEl.className = "mt-2 text-[10px] opacity-55";
-            timeEl.textContent = `#${item.id} • ${item.created_at} UTC`;
-
-            card.appendChild(topRow);
-            card.appendChild(badgesRow);
-            card.appendChild(timeEl);
-
-            card.addEventListener("click", () => {
-                renderRecord(item, true);
-                renderHistoryItems(items);
-            });
-
-            fragment.appendChild(card);
-        });
-        historyList.appendChild(fragment);
-    }
-
-    async function loadHistory() {
-        try {
-            const res = await fetch("/api/history?limit=50");
-            if (!res.ok) throw new Error("Failed to load history");
-            const data = await res.json();
-            renderHistoryItems(data.items || []);
-        } catch (err) {
-            showError(err.message || "Could not load SQLite history.");
-        }
-    }
-
-    async function deleteHistoryItem(recordId) {
-        try {
-            const res = await fetch(`/api/history/${recordId}`, { method: "DELETE" });
-            if (!res.ok) throw new Error(await extractErrorMessage(res));
-            if (state.currentRecord && state.currentRecord.id === recordId) {
-                state.currentRecord = null;
-                resultsSection.classList.add("hidden");
-                emptyWorkbench.classList.remove("hidden");
-            }
-            await Promise.all([loadHistory(), loadAnalytics()]);
-        } catch (err) {
-            showError(err.message || "Failed to delete history entry.");
-        }
-    }
-
-    async function clearAllHistory() {
-        if (!window.confirm("Delete all saved patch history from SQLite?")) return;
-        try {
-            const res = await fetch("/api/history", { method: "DELETE" });
-            if (!res.ok) throw new Error(await extractErrorMessage(res));
-            state.currentRecord = null;
-            resultsSection.classList.add("hidden");
-            emptyWorkbench.classList.remove("hidden");
-            await Promise.all([loadHistory(), loadAnalytics()]);
-        } catch (err) {
-            showError(err.message || "Failed to clear history.");
-        }
-    }
-
-    // Event bindings
     themeSelect.addEventListener("change", (e) => applyTheme(e.target.value));
     dismissErrorBtn.addEventListener("click", hideError);
 
@@ -952,8 +537,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     clearFileBtn.addEventListener("click", clearSelectedFile);
 
-    githubInspectBtn.addEventListener("click", inspectGithubUrl);
-    githubFileSearch.addEventListener("input", (e) => renderGithubRepoFiles(e.target.value));
+    githubInspectBtn.addEventListener("click", integrations.inspectGithubUrl);
+    githubFileSearch.addEventListener("input", (e) => integrations.renderGithubRepoFiles(e.target.value));
 
     goalSelect.addEventListener("change", (e) => applyGoalPreset(e.target.value));
 
@@ -961,11 +546,11 @@ document.addEventListener("DOMContentLoaded", () => {
         const enabled = enableAgent2Checkbox.checked;
         agent2Panel.classList.toggle("hidden", !enabled);
         if (enabled && state.nvidiaModels.length === 0) {
-            loadNvidiaModels();
+            integrations.loadNvidiaModels();
         }
     });
-    nvidiaModelSearch.addEventListener("input", (e) => renderNvidiaModelOptions(e.target.value));
-    refreshNvidiaModelsBtn.addEventListener("click", loadNvidiaModels);
+    nvidiaModelSearch.addEventListener("input", (e) => integrations.renderNvidiaModelOptions(e.target.value));
+    refreshNvidiaModelsBtn.addEventListener("click", integrations.loadNvidiaModels);
 
     runRefactorBtn.addEventListener("click", runRefactoring);
     viewSideBySideBtn.addEventListener("click", () => setComparisonViewMode("side-by-side"));
@@ -999,10 +584,9 @@ document.addEventListener("DOMContentLoaded", () => {
         URL.revokeObjectURL(url);
     });
 
-    refreshHistoryBtn.addEventListener("click", () => Promise.all([loadHistory(), loadAnalytics()]));
-    clearHistoryBtn.addEventListener("click", clearAllHistory);
+    refreshHistoryBtn.addEventListener("click", () => Promise.all([history.loadHistory(), loadAnalytics()]));
+    clearHistoryBtn.addEventListener("click", history.clearAllHistory);
 
-    // Editable About Section
     editAboutBtn.addEventListener("click", () => {
         aboutTextarea.value = aboutCustomText.textContent || DEFAULT_ABOUT_TEXT;
         aboutDisplay.classList.add("hidden");
@@ -1030,11 +614,10 @@ document.addEventListener("DOMContentLoaded", () => {
     window.PPLDiff.setupSyncScroll(beforeScroll, afterScroll, syncScrollCheckbox, state);
     window.PPLDiff.setupSyncScroll(afterScroll, beforeScroll, syncScrollCheckbox, state);
 
-    // Boot
     applyTheme(localStorage.getItem("ppl_theme") || "rosaria");
     initAboutText();
     updateInputStats();
     checkHealth();
-    loadHistory();
+    history.loadHistory();
     loadAnalytics();
 });
