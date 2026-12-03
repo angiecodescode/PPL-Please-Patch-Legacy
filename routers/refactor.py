@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/refactor", tags=["refactor"])
 
 
 def _get_client_ip(request: Request) -> str:
-    # Read X-Forwarded-For first so rate limiting works per visitor behind Render's proxy
+    # Respect Render proxy header
     forwarded = request.headers.get("x-forwarded-for", "").strip()
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -46,7 +46,6 @@ async def refactor_uploaded_file(
     nvidia_api_key: str = Form(""),
 ) -> dict[str, Any]:
     enforce_rate_limit(_get_client_ip(request))
-    # Cap read bytes to MAX_UPLOAD_BYTES + 1 to reject oversized files without loading them into memory
     raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
     decoded_text = decode_text_payload(raw_bytes, source_label="uploaded file")
 

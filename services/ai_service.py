@@ -103,7 +103,6 @@ def _strip_markdown_fences(raw_text: str) -> str:
 
 
 def _strip_think_blocks(raw_text: str) -> str:
-    # Strip <think>...</think> reasoning traces so JSON extraction stays clean
     return re.sub(r"<think>.*?</think>", "", raw_text, flags=re.DOTALL).strip()
 
 
@@ -336,7 +335,7 @@ def _run_primary_agent_with_resilience(
                 except Exception as exc:
                     last_error = exc
                     if _is_location_restricted_error(exc):
-                        # Region blocks apply to all Gemini models from this server IP; jump straight to NVIDIA fallback
+                        # Region blocks apply to all Gemini models on this host; fall back to NVIDIA
                         nv_fallback = _try_nvidia_fallback(
                             nvidia_api_key=nvidia_api_key,
                             nvidia_model=nvidia_model,
