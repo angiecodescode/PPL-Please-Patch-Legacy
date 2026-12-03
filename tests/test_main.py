@@ -10,10 +10,10 @@ if str(ROOT_DIR) not in sys.path:
 
 import database
 import main
+from services import ai_service, rate_limiter
 
 
 def _fake_refactor_payload(refactored_code: str = "print('Hello Python 3')") -> dict:
-    """Reusable structured AI payload for offline FastAPI tests."""
     return {
         "detected_language": "Python",
         "detected_framework": "Standard Library",
@@ -29,18 +29,18 @@ def _fake_refactor_payload(refactored_code: str = "print('Hello Python 3')") -> 
 
 @pytest.fixture(autouse=True)
 def isolated_test_env(tmp_path, monkeypatch):
-    """Isolate SQLite, rate-limiter state, and API keys for each test."""
     test_db = tmp_path / "test_refactoring_history.db"
     monkeypatch.setattr(database, "DB_PATH", str(test_db))
     database.init_db()
 
-    with main._rate_limit_lock:
-        main._rate_limit_hits.clear()
+    with rate_limiter._rate_limit_lock:
+        rate_limiter._rate_limit_hits.clear()
 
     monkeypatch.setenv("GEMINI_API_KEY", "test-fake-gemini-key")
     monkeypatch.delenv("GEMINI_API_KEYS", raising=False)
     monkeypatch.delenv("NVIDIA_API_KEY", raising=False)
-    monkeypatch.setattr(main, "RATE_LIMIT_MAX", 20)
+    monkeypatch.setattr(rate_limiter, "RATE_LIMIT_MAX", 20)
+    monkeypatch.setattr(rate_limiter, "RATE_LIMIT_WINDOW_SEC", 900)
 
 
 def test_home_and_health_endpoints():
@@ -77,8 +77,8 @@ def test_retries_503_then_succeeds_and_updates_history_analytics(monkeypatch):
             raise RuntimeError("503 UNAVAILABLE: This model is currently experiencing high demand.")
         return _fake_refactor_payload()
 
-    monkeypatch.setattr(main, "_call_gemini_sync", fake_gemini_sync)
-    monkeypatch.setattr(main.time, "sleep", lambda _: None)
+    monkeypatch.setattr(ai_service, "_call_gemini_sync", fake_gemini_sync)
+    monkeypatch.setattr(ai_service.time, "sleep", lambda _: None)
 
     with TestClient(main.app) as client:
         resp = client.post(
@@ -110,6 +110,7 @@ def test_retries_503_then_succeeds_and_updates_history_analytics(monkeypatch):
 
 def test_falls_back_to_flash_when_primary_stays_503(monkeypatch):
     seen_models = []
+    monkeypatch.setattr(ai_service, "GEMINI_FALLBACK_MODEL", "gemini-3.8-flash")
 
     def fake_gemini_sync(*, api_key, model_name, code, filename, mode, target_stack, custom_instructions):
         seen_models.append(model_name)
@@ -117,8 +118,8 @@ def test_falls_back_to_flash_when_primary_stays_503(monkeypatch):
             raise RuntimeError("503 UNAVAILABLE: model overloaded")
         return _fake_refactor_payload("print('fallback succeeded')")
 
-    monkeypatch.setattr(main, "_call_gemini_sync", fake_gemini_sync)
-    monkeypatch.setattr(main.time, "sleep", lambda _: None)
+    monkeypatch.setattr(ai_service, "_call_gemini_sync", fake_gemini_sync)
+    monkeypatch.setattr(ai_service.time, "sleep", lambda _: None)
 
     with TestClient(main.app) as client:
         resp = client.post(
@@ -128,13 +129,35 @@ def test_falls_back_to_flash_when_primary_stays_503(monkeypatch):
         assert resp.status_code == 200
         record = resp.json()["record"]
         assert "gemini-4-hydrogen" in seen_models
-        assert record["model_used"] == main.GEMINI_FALLBACK_MODEL
+        assert record["model_used"] == "gemini-3.8-flash"
         assert record["refactored_code"] == "print('fallback succeeded')"
 
 
-def test_upload_endpoint_and_github_ssrf_guard(monkeypatch):
+def test_region_block_uses_nvidia_fallback_or_friendly_message(monkeypatch):
+    def blocked_gemini(**kwargs):
+        raise RuntimeError("400 FAILED_PRECONDITION: User location is not supported for the API use.")
+
+    monkeypatch.setattr(ai_service, "_call_gemini_sync", blocked_gemini)
+
+    with TestClient(main.app) as client:
+        no_nv_resp = client.post("/api/refactor", json={"code": "x = 1", "filename": "app.py"})
+        assert no_nv_resp.status_code == 502
+        assert "oregon" in no_nv_resp.json()["detail"].lower()
+
+        monkeypatch.setenv("NVIDIA_API_KEY", "nvapi-fake-test-key")
+        monkeypatch.setattr(
+            ai_service,
+            "_call_nvidia_primary_fallback_sync",
+            lambda **kwargs: _fake_refactor_payload("print('nvidia fallback ok')"),
+        )
+        nv_resp = client.post("/api/refactor", json={"code": "x = 1", "filename": "app.py"})
+        assert nv_resp.status_code == 200
+        assert nv_resp.json()["record"]["model_used"] == f"nvidia:{ai_service.NVIDIA_FALLBACK_MODEL}"
+
+
+def test_upload_binary_guard_and_github_url_guards(monkeypatch):
     monkeypatch.setattr(
-        main,
+        ai_service,
         "_call_gemini_sync",
         lambda **kwargs: _fake_refactor_payload("fastapi>=0.115.0\n"),
     )
@@ -148,17 +171,31 @@ def test_upload_endpoint_and_github_ssrf_guard(monkeypatch):
         assert upload_resp.status_code == 200
         assert upload_resp.json()["record"]["filename"] == "requirements.txt"
 
+        binary_resp = client.post(
+            "/api/refactor/upload",
+            files={"file": ("avatar.png", b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR", "image/png")},
+        )
+        assert binary_resp.status_code == 400
+        assert "binary" in binary_resp.json()["detail"].lower()
+
         bad_github_resp = client.post(
             "/api/github/inspect",
             json={"url": "https://example.com/secret"},
         )
         assert bad_github_resp.status_code == 400
 
+        profile_resp = client.post(
+            "/api/github/inspect",
+            json={"url": "https://github.com/angiecodescode"},
+        )
+        assert profile_resp.status_code == 400
+        assert "profile" in profile_resp.json()["detail"].lower()
+
 
 def test_rate_limiter_protects_public_endpoint(monkeypatch):
-    monkeypatch.setattr(main, "RATE_LIMIT_MAX", 2)
+    monkeypatch.setattr(rate_limiter, "RATE_LIMIT_MAX", 2)
     monkeypatch.setattr(
-        main,
+        ai_service,
         "_call_gemini_sync",
         lambda **kwargs: _fake_refactor_payload(),
     )
