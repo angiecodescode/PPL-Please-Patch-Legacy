@@ -13,7 +13,7 @@ from services.exceptions import (
 )
 
 MAX_UPLOAD_BYTES = 1_000_000
-USER_AGENT = "PPL-Please-Patch-Legacy/2.0.2"
+USER_AGENT = "PPL-Please-Patch-Legacy/2.1.0"
 
 
 def looks_like_binary(raw_bytes: bytes) -> bool:
