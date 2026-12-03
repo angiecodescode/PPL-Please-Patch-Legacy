@@ -251,7 +251,6 @@ document.addEventListener("DOMContentLoaded", () => {
                     : JSON.stringify(payload.detail);
             }
         } catch (_) {
-            // Non-JSON responses fall back to HTTP status text below
         }
         return `Server returned HTTP ${response.status} ${response.statusText}`;
     }
@@ -385,7 +384,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.PPLCharts.renderAnalyticsCharts(data.analytics, chartElements);
             }
         } catch (_) {
-            // Skip chart updates quietly if the local server isn't reachable yet
+    
         }
     }
 
