@@ -4,7 +4,6 @@ from pydantic import BaseModel, Field
 
 
 class RefactorOutputSchema(BaseModel):
-    # Field descriptions are passed directly to Gemini's structured JSON schema
     detected_language: str = Field(
         description="Detected language or manifest format (e.g., Python, TypeScript, requirements.txt, package.json)."
     )

@@ -11,7 +11,6 @@ DB_PATH = os.path.join(BASE_DIR, "refactoring_history.db")
 
 @contextmanager
 def get_connection() -> Generator[sqlite3.Connection, None, None]:
-    # 10s lock timeout avoids transient "database is locked" errors during parallel UI fetches
     conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     try:
@@ -56,7 +55,7 @@ def init_db() -> None:
             """
         )
 
-        # Add v2 columns in place so existing v1 SQLite files keep their history
+        # Migrate v1 tables in place
         existing_cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(refactoring_history)").fetchall()
@@ -284,7 +283,6 @@ def get_analytics_summary() -> dict[str, Any]:
     lang_counts = Counter(item["detected_language"] or "Unknown" for item in items)
     mode_counts = Counter(item["mode"] or "full_autonomous" for item in items)
 
-    # Reverse the latest 8 runs so dashboard bar charts read oldest-to-newest left-to-right
     recent_trend = [
         {
             "id": item["id"],
