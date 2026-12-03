@@ -11,8 +11,8 @@ DB_PATH = os.path.join(BASE_DIR, "refactoring_history.db")
 
 @contextmanager
 def get_connection() -> Generator[sqlite3.Connection, None, None]:
-    """Provide a transactional SQLite connection with dictionary-style row access."""
-    conn = sqlite3.connect(DB_PATH)
+    # 10s lock timeout avoids transient "database is locked" errors during parallel UI fetches
+    conn = sqlite3.connect(DB_PATH, timeout=10.0)
     conn.row_factory = sqlite3.Row
     try:
         yield conn
@@ -25,7 +25,6 @@ def get_connection() -> Generator[sqlite3.Connection, None, None]:
 
 
 def init_db() -> None:
-    """Create the refactoring_history table and safely migrate older schemas if needed."""
     with get_connection() as conn:
         conn.execute(
             """
@@ -57,7 +56,7 @@ def init_db() -> None:
             """
         )
 
-        # Safely add new columns if refactoring_history.db was created in an earlier step
+        # Add v2 columns in place so existing v1 SQLite files keep their history
         existing_cols = {
             row["name"]
             for row in conn.execute("PRAGMA table_info(refactoring_history)").fetchall()
@@ -83,7 +82,6 @@ def init_db() -> None:
 
 
 def _safe_load_json_list(raw_value: str) -> list[str]:
-    """Safely deserialize a JSON array stored as text."""
     try:
         parsed = json.loads(raw_value)
         if isinstance(parsed, list):
@@ -94,14 +92,12 @@ def _safe_load_json_list(raw_value: str) -> list[str]:
 
 
 def _count_lines(text: str) -> int:
-    """Count non-empty/normalized lines in a code snippet."""
     if not text:
         return 0
     return len(text.replace("\r\n", "\n").split("\n"))
 
 
 def _row_to_dict(row: sqlite3.Row) -> dict[str, Any]:
-    """Convert a SQLite Row into a clean API-ready dictionary."""
     original_code = row["original_code"]
     refactored_code = row["refactored_code"]
     lines_before = row["lines_before"] if row["lines_before"] > 0 else _count_lines(original_code)
@@ -156,7 +152,6 @@ def save_refactoring_record(
     second_agent_notes: Optional[list[str]] = None,
     second_agent_score: int = 0,
 ) -> dict[str, Any]:
-    """Insert a completed refactoring run into SQLite and return the saved record."""
     lines_before = _count_lines(original_code)
     lines_after = _count_lines(refactored_code)
     notes_list = second_agent_notes or []
@@ -220,12 +215,11 @@ def save_refactoring_record(
         ).fetchone()
 
     if row is None:
-        raise RuntimeError("Failed to retrieve the newly saved refactoring record.")
+        raise RuntimeError(f"Saved patch #{record_id}, but could not read it back from SQLite.")
     return _row_to_dict(row)
 
 
 def get_refactoring_history(limit: int = 50) -> list[dict[str, Any]]:
-    """Fetch recent refactoring runs ordered from newest to oldest."""
     safe_limit = max(1, min(limit, 200))
     with get_connection() as conn:
         rows = conn.execute(
@@ -240,7 +234,6 @@ def get_refactoring_history(limit: int = 50) -> list[dict[str, Any]]:
 
 
 def get_refactoring_by_id(record_id: int) -> Optional[dict[str, Any]]:
-    """Fetch a single refactoring record by its primary key ID."""
     with get_connection() as conn:
         row = conn.execute(
             "SELECT * FROM refactoring_history WHERE id = ?",
@@ -250,7 +243,6 @@ def get_refactoring_by_id(record_id: int) -> Optional[dict[str, Any]]:
 
 
 def delete_refactoring_by_id(record_id: int) -> bool:
-    """Delete a single refactoring record by ID. Returns True if a row was removed."""
     with get_connection() as conn:
         cursor = conn.execute(
             "DELETE FROM refactoring_history WHERE id = ?",
@@ -260,14 +252,12 @@ def delete_refactoring_by_id(record_id: int) -> bool:
 
 
 def clear_refactoring_history() -> int:
-    """Delete all refactoring history records and return the number removed."""
     with get_connection() as conn:
         cursor = conn.execute("DELETE FROM refactoring_history")
         return cursor.rowcount
 
 
 def get_analytics_summary() -> dict[str, Any]:
-    """Compute aggregated metrics and chart series from SQLite history."""
     items = get_refactoring_history(limit=200)
     total_runs = len(items)
     if total_runs == 0:
@@ -294,6 +284,7 @@ def get_analytics_summary() -> dict[str, Any]:
     lang_counts = Counter(item["detected_language"] or "Unknown" for item in items)
     mode_counts = Counter(item["mode"] or "full_autonomous" for item in items)
 
+    # Reverse the latest 8 runs so dashboard bar charts read oldest-to-newest left-to-right
     recent_trend = [
         {
             "id": item["id"],
