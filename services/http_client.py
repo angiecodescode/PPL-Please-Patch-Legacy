@@ -17,14 +17,7 @@ USER_AGENT = "PPL-Please-Patch-Legacy/2.1.0"
 
 
 def looks_like_binary(raw_bytes: bytes) -> bool:
-    if b"\x00" in raw_bytes:
-        return True
-    sample = raw_bytes[:4096]
-    if not sample:
-        return False
-    # Reject files dominated by non-text control bytes before latin-1 fallback runs
-    control_count = sum(1 for b in sample if b < 32 and b not in (9, 10, 12, 13))
-    return (control_count / len(sample)) > 0.10
+    return b"\x00" in raw_bytes[:4096]
 
 
 def decode_text_payload(raw_bytes: bytes, *, source_label: str = "file") -> str:
@@ -36,7 +29,7 @@ def decode_text_payload(raw_bytes: bytes, *, source_label: str = "file") -> str:
         )
     if looks_like_binary(raw_bytes):
         raise ValidationError(
-            f"That looks like a binary file (such as an image, PDF, or archive). Please provide plain-text code or a manifest."
+            "That looks like a binary file (such as an image, PDF, or archive). Please provide plain-text code or a manifest."
         )
 
     try:

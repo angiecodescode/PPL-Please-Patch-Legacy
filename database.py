@@ -82,12 +82,9 @@ def init_db() -> None:
 
 def _safe_load_json_list(raw_value: str) -> list[str]:
     try:
-        parsed = json.loads(raw_value)
-        if isinstance(parsed, list):
-            return [str(item) for item in parsed]
-    except (json.JSONDecodeError, TypeError):
-        pass
-    return []
+        return [str(item) for item in json.loads(raw_value or "[]")]
+    except json.JSONDecodeError:
+        return []
 
 
 def _count_lines(text: str) -> int:

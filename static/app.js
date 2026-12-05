@@ -250,7 +250,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     ? payload.detail
                     : JSON.stringify(payload.detail);
             }
-        } catch (_) {
+        } catch {
         }
         return `Server returned HTTP ${response.status} ${response.statusText}`;
     }
@@ -272,7 +272,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 healthText.textContent = "Key Setup Needed";
                 apiKeyWarning.classList.remove("hidden");
             }
-        } catch (_) {
+        } catch {
             healthDot.className = "h-2.5 w-2.5 rotate-45 rounded-[2px] bg-rose-400";
             healthText.textContent = "Sanctuary Offline";
         }
@@ -383,7 +383,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (data.analytics) {
                 window.PPLCharts.renderAnalyticsCharts(data.analytics, chartElements);
             }
-        } catch (_) {
+        } catch {
     
         }
     }
@@ -563,7 +563,7 @@ document.addEventListener("DOMContentLoaded", () => {
             setTimeout(() => {
                 copyAfterText.textContent = "Copy After Code";
             }, 1800);
-        } catch (_) {
+        } catch {
             showError("Clipboard copy failed. Select and copy from the After pane directly.");
         }
     });
