@@ -96,6 +96,12 @@ body.theme-cathedral {
     position: relative;
 }
 
+.rose-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), var(--accent-bright), var(--accent), transparent);
+    opacity: 0.45;
+}
+
 /* Signature Rosaria Roses & Thorns Run Button */
 .rosaria-run-btn {
     position: relative;
