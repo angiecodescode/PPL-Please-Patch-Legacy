@@ -8,7 +8,6 @@ from typing import Any, Optional
 
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
 
 import database
 from models.schemas import RefactorOutputSchema
@@ -176,18 +175,12 @@ def _call_gemini_sync(
     )
 
     if getattr(response, "parsed", None) is not None:
-        parsed_obj = response.parsed
-        if isinstance(parsed_obj, BaseModel):
-            data = parsed_obj.model_dump()
-        elif isinstance(parsed_obj, dict):
-            data = parsed_obj
-        else:
-            data = RefactorOutputSchema.model_validate(parsed_obj).model_dump()
+        data = response.parsed.model_dump()
     else:
         raw_text = _strip_markdown_fences(response.text or "")
         if not raw_text:
             raise UpstreamServiceError("Gemini returned an empty response.")
-        data = RefactorOutputSchema.model_validate(json.loads(raw_text)).model_dump()
+        data = RefactorOutputSchema.model_validate_json(raw_text).model_dump()
 
     score = int(data.get("confidence_score", 80))
     data["confidence_score"] = max(1, min(100, score))
