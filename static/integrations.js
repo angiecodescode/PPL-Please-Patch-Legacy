@@ -166,7 +166,7 @@ window.PPLIntegrations = {
                 }
             } catch (err) {
                 githubStatus.classList.add("hidden");
-                showError(err.message || "Could not inspect that GitHub link—make sure the repo is public and try again.");
+                showError(err.message || "Could not inspect that GitHub link, make sure the repo is public and try again.");
             } finally {
                 githubInspectBtn.disabled = false;
                 githubInspectBtn.textContent = "Fetch from GitHub";

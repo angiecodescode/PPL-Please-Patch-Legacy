@@ -78,7 +78,7 @@ window.PPLDiff = (() => {
         if (ops === null) {
             const p = document.createElement("p");
             p.className = "p-4 text-xs text-[#cc959f]";
-            p.textContent = "File too large for inline LCS diffing—use the Side-by-Side view.";
+            p.textContent = "File too large for inline LCS diffing. use the Side by Side view.";
             diffContent.appendChild(p);
             return;
         }

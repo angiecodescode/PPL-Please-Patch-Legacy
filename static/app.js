@@ -490,13 +490,13 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             const data = await response.json();
             if (!data.record) {
-                throw new Error("The server returned an incomplete response—please try patching again.");
+                throw new Error("The server returned an incomplete response. please try patching again.");
             }
 
             renderRecord(data.record, true);
             await Promise.all([history.loadHistory(), loadAnalytics()]);
         } catch (err) {
-            showError(err.message || "Patching hit an unexpected snag—check your connection and try again.");
+            showError(err.message || "Patching hit an unexpected snag. check your connection and try again.");
         } finally {
             setLoading(false);
         }
