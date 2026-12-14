@@ -47,7 +47,7 @@ flowchart LR
 
 - **3 Ways to Load Legacy Code:** Paste code directly, drag-and-drop plain-text source or manifest files (`requirements.txt`, `package.json`, `.py`, `.js`, etc.), or paste any **public GitHub file or repository URL** to browse and load files straight from GitHub.
 - **15+ Migration Presets & Custom Goals:** Covers Python 2 → 3.12+, Flask → FastAPI + Pydantic v2, Django 5, Sync `requests` → Async `httpx`, Pydantic v1 → v2, SQLAlchemy 1.x → 2.0, Legacy JS → TypeScript, React Class → Hooks, Security Hardening, and custom target stacks.
-- **Resilient Dual-Agent Pipeline:** Primary refactoring runs via the official `google-genai` SDK (`gemini-4-hydrogen` with automatic backoff retries, multi-key rotation, `gemini-3.8-flash` fallback, and NVIDIA NIM fallback), paired with an optional **Agent 2** reviewer using NVIDIA NIM's free catalog (DeepSeek, Qwen, Nemotron, Llama, Mistral).
+- **Dual-Agent Audit Pipeline:** Primary refactoring runs via the official `google-genai` SDK (`gemini-4-hydrogen` with automatic backoff retries, multi-key rotation, `gemini-3.8-flash` fallback, and NVIDIA NIM fallback), paired with an optional **Agent 2** reviewer using NVIDIA NIM's free catalog (DeepSeek, Qwen, Nemotron, Llama, Mistral).
 - **Side-by-Side Diff & Confidence Gauge:** Synchronized Before vs. After panes, browser-side LCS line-by-line (`- / +`) diffing, breaking-change notes, and 1-click file download.
 - **SQLite Telemetry & Theme Switcher:** Persists patch history locally in SQLite (`refactoring_history.db`), plots Before-vs-After line trends and language distributions, and switches between **Rosaria (Indenture)**, **Bloodmoon Crimson**, and **Cathedral Rose (Light)**.
 
