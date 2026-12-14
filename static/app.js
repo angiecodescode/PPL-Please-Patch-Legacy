@@ -251,6 +251,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     : JSON.stringify(payload.detail);
             }
         } catch {
+            // Fall back to HTTP status text
         }
         return `Server returned HTTP ${response.status} ${response.statusText}`;
     }
@@ -384,7 +385,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 window.PPLCharts.renderAnalyticsCharts(data.analytics, chartElements);
             }
         } catch {
-    
+            // Silent fallback if backend offline
         }
     }
 
@@ -619,4 +620,8 @@ document.addEventListener("DOMContentLoaded", () => {
     checkHealth();
     history.loadHistory();
     loadAnalytics();
+
+    if (window.lucide) {
+        window.lucide.createIcons();
+    }
 });
